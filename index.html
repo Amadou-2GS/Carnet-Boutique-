@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#141E29">
+<title>Le Carnet du Boutiquier</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --ink:#1E2A38; --ink-dark:#141E29; --ink-soft:#5B6A78;
+  --paper:#F6EFDD; --paper-line:#E1D5B4;
+  --rust:#B5461D; --rust-dark:#7C2F13;
+  --gold:#C98A2C;
+  --moss:#3F6B4F; --moss-dark:#294735;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html, body{
+  margin:0; padding:0; width:100%; height:100%;
+  background:var(--ink-dark); font-family:'IBM Plex Sans',sans-serif;
+  overscroll-behavior:none;
+}
+.phone{
+  width:100%; height:100dvh;
+  display:flex; flex-direction:column;
+}
+.screen{
+  position:relative; width:100%; flex:1; overflow:hidden;
+  background:var(--paper); display:flex; flex-direction:column;
+}
+.statusbar{
+  display:flex; justify-content:space-between;
+  padding: max(env(safe-area-inset-top), 12px) 24px 4px;
+  font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink);
+  background:var(--paper);
+}
+.statusbar.on-dashboard{ color:var(--paper); background:transparent; }
+#screen-content{ flex:1; overflow-y:auto; }
+#screen-content::-webkit-scrollbar{ display:none; }
+
+/* bottom nav */
+.navbar{
+  display:flex; justify-content:space-around; align-items:center;
+  border-top:1px solid var(--paper-line); background:var(--paper);
+  padding:8px 0 max(env(safe-area-inset-bottom), 12px);
+}
+.navbtn{
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  background:none; border:none; cursor:pointer; color:var(--ink-soft); font-family:inherit;
+}
+.navbtn.active{ color:var(--rust); }
+.navbtn span{ font-size:10px; font-weight:500; }
+
+/* dashboard */
+.hero{
+  background:linear-gradient(180deg, var(--ink) 0%, var(--ink-dark) 100%);
+  padding:20px 20px 26px;
+  clip-path: polygon(0 0,100% 0,100% 92%,94% 100%,88% 92%,82% 100%,76% 92%,70% 100%,64% 92%,58% 100%,52% 92%,46% 100%,40% 92%,34% 100%,28% 92%,22% 100%,16% 92%,10% 100%,4% 92%,0 96%);
+}
+.hero-top{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; }
+.eyebrow{ color:var(--gold); font-size:11px; letter-spacing:0.12em; font-family:'IBM Plex Mono',monospace; }
+.hero-title{ color:var(--paper); font-family:'Fraunces',serif; font-size:22px; font-weight:600; margin:2px 0 0; }
+.hero-sub{ color:#A9B6C2; font-size:12px; margin:0 0 4px; }
+.hero-total{ color:white; font-family:'IBM Plex Mono',monospace; font-size:34px; font-weight:600; margin:0; }
+.hero-total small{ font-size:16px; color:#A9B6C2; font-weight:400; }
+
+.section-title{ font-family:'Fraunces',serif; font-size:16px; font-weight:600; color:var(--ink); margin:0 0 12px; }
+.px5{ padding-left:20px; padding-right:20px; }
+
+.activity-row{ display:flex; align-items:center; gap:12px; padding:12px 0; cursor:pointer; }
+.activity-row.border{ border-bottom:1px solid var(--paper-line); }
+.avatar-sm{ width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.avatar-sm.dette{ background:#F4E1D6; } .avatar-sm.paiement{ background:#DCEAE0; }
+.activity-name{ font-size:14px; color:var(--ink); font-weight:500; margin:0; }
+.activity-meta{ font-size:11.5px; color:var(--ink-soft); margin:2px 0 0; }
+.amount{ font-family:'IBM Plex Mono',monospace; font-size:13.5px; font-weight:600; }
+.amount.dette{ color:var(--rust-dark); } .amount.paiement{ color:var(--moss-dark); }
+
+.premium-banner{
+  display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+  background:#FBF3E4; border:1px solid var(--gold); border-radius:14px; padding:12px 14px;
+  cursor:pointer; font-family:inherit;
+}
+.premium-title{ font-size:13px; font-weight:600; color:var(--ink); margin:0; }
+.premium-sub{ font-size:11.5px; color:var(--ink-soft); margin:2px 0 0; }
+
+/* clients list */
+.list-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.h1{ font-family:'Fraunces',serif; font-size:22px; font-weight:600; color:var(--ink); margin:0; }
+.round-btn{ background:var(--ink); border-radius:50%; width:34px; height:34px; display:flex; align-items:center; justify-content:center; border:none; cursor:pointer; }
+.search-box{ display:flex; align-items:center; gap:8px; background:white; border:1px solid var(--paper-line); border-radius:12px; padding:9px 12px; margin-bottom:16px; }
+.search-box input{ border:none; outline:none; background:transparent; font-size:14px; flex:1; color:var(--ink); font-family:inherit; }
+.client-row{ display:flex; align-items:center; gap:12px; padding:12px 0; width:100%; background:none; border:none; text-align:left; cursor:pointer; font-family:inherit; }
+.client-row.border{ border-bottom:1px solid var(--paper-line); }
+.avatar{ width:40px; height:40px; border-radius:50%; color:white; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13px; flex-shrink:0; }
+.client-name{ font-size:14.5px; font-weight:500; color:var(--ink); margin:0; }
+.client-phone{ font-size:12px; color:var(--ink-soft); margin:2px 0 0; }
+.badge-uptodate{ font-size:11px; color:var(--moss-dark); background:#DCEAE0; padding:3px 9px; border-radius:20px; font-weight:500; white-space:nowrap; }
+
+/* client detail */
+.detail-header{ display:flex; align-items:center; gap:12px; padding:16px 20px 8px; }
+.back-btn{ background:none; border:none; cursor:pointer; display:flex; }
+.detail-title{ font-family:'Fraunces',serif; font-size:17px; font-weight:600; color:var(--ink); margin:0; }
+.detail-profile{ display:flex; flex-direction:column; align-items:center; padding:8px 20px 20px; }
+.avatar-lg{ width:64px; height:64px; border-radius:50%; background:var(--rust); color:white; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:22px; margin-bottom:10px; }
+.detail-name{ font-family:'Fraunces',serif; font-size:19px; font-weight:600; color:var(--ink); margin:0; }
+.detail-phone{ display:flex; align-items:center; gap:4px; color:var(--ink-soft); font-size:12.5px; margin:4px 0 16px; }
+.balance-wrap{ display:flex; align-items:center; gap:16px; }
+.balance-label{ font-size:11px; color:var(--ink-soft); margin:0; text-align:center;}
+.balance-val{ font-family:'IBM Plex Mono',monospace; font-size:26px; font-weight:600; margin:0; }
+.balance-val small{ font-size:13px; }
+
+.stamp{ border-radius:50%; display:flex; align-items:center; justify-content:center; transform:rotate(-9deg); font-family:'IBM Plex Mono',monospace; font-weight:600; letter-spacing:0.04em; text-align:center; line-height:1.05; opacity:0.85; mix-blend-mode:multiply; flex-shrink:0; }
+
+.action-row{ display:flex; gap:8px; padding:0 20px 8px; }
+.btn-debt{ flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--rust); color:white; padding:11px 0; border-radius:12px; font-weight:600; font-size:13.5px; border:none; cursor:pointer; font-family:inherit; }
+.btn-pay{ flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:white; border:1.5px solid var(--moss); color:var(--moss-dark); padding:11px 0; border-radius:12px; font-weight:600; font-size:13.5px; cursor:pointer; font-family:inherit; }
+.remind-btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; color:var(--ink-soft); font-size:12.5px; padding:6px 0 12px; background:none; border:none; cursor:pointer; font-family:inherit; }
+
+.history-wrap{ display:flex; padding:12px 20px 32px; }
+.stitch{ width:2px; margin-right:14px; flex-shrink:0; background-image:repeating-linear-gradient(to bottom, var(--paper-line) 0, var(--paper-line) 5px, transparent 5px, transparent 11px); }
+.history-list{ flex:1; display:flex; flex-direction:column; gap:16px; }
+.hist-row{ display:flex; align-items:flex-start; justify-content:space-between; }
+.hist-note{ font-size:13.5px; color:var(--ink); font-weight:500; margin:0; }
+.hist-date{ font-size:11px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; margin:2px 0 0; }
+
+/* account */
+.account-top{ display:flex; align-items:center; gap:12px; margin:0 0 24px; }
+.avatar-acc{ width:54px; height:54px; border-radius:50%; background:var(--ink); color:var(--paper); display:flex; align-items:center; justify-content:center; font-weight:600; }
+.plan-card{ background:white; border:1px solid var(--paper-line); border-radius:14px; padding:16px; margin-bottom:16px; }
+.plan-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.plan-chip{ font-size:11px; background:#EFE9DA; color:var(--ink-soft); padding:3px 8px; border-radius:20px; }
+.plan-bar{ height:6px; background:var(--paper-line); border-radius:20px; overflow:hidden; margin-bottom:12px; }
+.plan-bar-fill{ width:40%; height:100%; background:var(--gold); }
+.plan-btn{ width:100%; background:var(--ink); color:var(--paper); padding:10px 0; border-radius:10px; font-weight:600; font-size:13.5px; border:none; cursor:pointer; font-family:inherit; }
+.menu-item{ padding:12px 0; border-bottom:1px solid var(--paper-line); font-size:14px; color:var(--ink); }
+.menu-item:last-child{ border-bottom:none; }
+
+/* slide-up panel */
+.overlay{ position:absolute; inset:0; background:rgba(20,30,41,0.45); display:flex; align-items:flex-end; z-index:10; }
+.panel{ width:100%; padding:20px 20px max(env(safe-area-inset-bottom), 20px); background:var(--paper); border-top-left-radius:24px; border-top-right-radius:24px; border-top:3px solid var(--rust); }
+.panel-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.panel-title{ font-family:'Fraunces',serif; color:var(--ink); font-size:19px; font-weight:600; margin:0; }
+.field-label{ font-size:12px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; }
+.amount-input{ width:100%; font-family:'IBM Plex Mono',monospace; font-size:28px; font-weight:600; border:none; border-bottom:2px solid var(--paper-line); background:transparent; outline:none; padding:8px 0; margin-bottom:14px; }
+.text-input{ width:100%; font-size:15px; border:1px solid var(--paper-line); border-radius:10px; padding:10px 12px; margin:6px 0 18px; background:white; outline:none; font-family:inherit; }
+.error-text{ color:var(--rust); font-size:12px; margin:-10px 0 10px; }
+.chips{ display:flex; gap:8px; margin-bottom:16px; }
+.chip{ font-family:'IBM Plex Mono',monospace; font-size:12px; padding:6px 10px; border-radius:8px; border:1px solid var(--paper-line); color:var(--ink-soft); background:white; cursor:pointer; }
+.submit-btn{ width:100%; padding:13px 0; border-radius:12px; color:white; font-weight:600; font-size:15px; border:none; cursor:pointer; font-family:inherit; }
+.close-btn{ background:none; border:none; cursor:pointer; display:flex; }
+
+/* toast */
+.toast{ position:absolute; left:50%; bottom:calc(max(env(safe-area-inset-bottom), 12px) + 72px); transform:translateX(-50%); background:var(--ink); color:var(--paper); padding:9px 16px; border-radius:20px; font-size:13px; white-space:nowrap; display:flex; align-items:center; gap:6px; z-index:20; }
+
+/* zones de toucher suffisamment grandes sur mobile */
+button{ min-height:44px; }
+.navbtn{ min-height:48px; }
+.chip{ min-height:36px; }
+.close-btn, .back-btn, .bell-btn, .auth-back{ min-height:36px; min-width:36px; }
+
+/* inputs confortables */
+input{ font-size:16px !important; } /* évite le zoom auto sur iOS */
+
+.empty{ color:var(--ink-soft); font-size:13px; text-align:center; padding:30px 0; }
+
+/* welcome */
+.welcome{
+  height:100%; min-height:100dvh; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center;
+  padding: max(env(safe-area-inset-top),40px) 28px max(env(safe-area-inset-bottom),40px);
+  background:linear-gradient(160deg, var(--ink) 0%, var(--ink-dark) 100%);
+}
+.welcome-logo{
+  width:72px; height:72px; border-radius:20px;
+  background:linear-gradient(135deg, var(--gold) 0%, #A06A1A 100%);
+  display:flex; align-items:center; justify-content:center;
+  margin:0 auto 24px; box-shadow:0 8px 24px rgba(0,0,0,0.35);
+}
+.welcome-eyebrow{ color:var(--gold); font-size:11px; letter-spacing:0.14em; font-family:'IBM Plex Mono',monospace; margin:0 0 8px; }
+.welcome-title{ color:var(--paper); font-family:'Fraunces',serif; font-size:30px; font-weight:700; margin:0 0 8px; }
+.welcome-sub{ color:#8A9BAA; font-size:13px; margin:0 0 40px; line-height:1.6; }
+.welcome-cards{ width:100%; display:flex; flex-direction:column; gap:14px; }
+.welcome-card{
+  width:100%; border:none; cursor:pointer; font-family:inherit;
+  border-radius:16px; padding:18px 20px; text-align:left;
+  display:flex; align-items:center; gap:14px;
+}
+.welcome-card.boutiquier{
+  background:var(--gold);
+}
+.welcome-card.client{
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.13);
+}
+.welcome-card-icon{
+  width:42px; height:42px; border-radius:12px; display:flex;
+  align-items:center; justify-content:center; flex-shrink:0;
+}
+.welcome-card.boutiquier .welcome-card-icon{ background:rgba(0,0,0,0.15); }
+.welcome-card.client .welcome-card-icon{ background:rgba(255,255,255,0.1); }
+.welcome-card-label{ font-size:15px; font-weight:600; }
+.welcome-card.boutiquier .welcome-card-label{ color:var(--ink-dark); }
+.welcome-card.client .welcome-card-label{ color:var(--paper); }
+.welcome-card-sub{ font-size:12px; margin-top:2px; }
+.welcome-card.boutiquier .welcome-card-sub{ color:rgba(20,30,41,0.65); }
+.welcome-card.client .welcome-card-sub{ color:#8A9BAA; }
+.welcome-card-chevron{ margin-left:auto; flex-shrink:0; }
+.welcome-footer{ margin-top:32px; font-size:11.5px; color:#5B6A78; line-height:1.6; }
+
+/* client auth */
+.auth-wrap{ padding:28px 24px; }
+.auth-back{ background:none; border:none; cursor:pointer; display:flex; margin-bottom:20px; }
+.auth-title{ font-family:'Fraunces',serif; font-size:20px; font-weight:600; color:var(--ink); margin:0 0 6px; }
+.auth-sub{ font-size:13px; color:var(--ink-soft); margin:0 0 22px; line-height:1.5; }
+.otp-demo-banner{ background:#FBF3E4; border:1px dashed var(--gold); border-radius:10px; padding:11px 13px; font-size:12.5px; color:var(--ink); margin-bottom:20px; line-height:1.5; }
+.otp-demo-code{ font-family:'IBM Plex Mono',monospace; font-weight:600; letter-spacing:0.2em; font-size:17px; color:var(--rust-dark); }
+.big-input{ width:100%; font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; letter-spacing:0.35em; text-align:center; border:1.5px solid var(--paper-line); border-radius:12px; padding:14px 0; margin-bottom:8px; background:white; outline:none; color:var(--ink); }
+.field-hint{ font-size:11.5px; color:var(--ink-soft); margin:0 0 18px; text-align:center; }
+.resend-link{ display:block; width:100%; text-align:center; background:none; border:none; color:var(--ink-soft); font-size:12.5px; margin-top:14px; cursor:pointer; font-family:inherit; }
+
+/* client space */
+.client-topbar{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px 4px; }
+.client-topbar-title{ font-family:'Fraunces',serif; font-size:17px; font-weight:600; color:var(--ink); margin:0; }
+.logout-btn{ font-size:12.5px; color:var(--ink-soft); background:none; border:none; cursor:pointer; font-family:inherit; }
+
+/* toggles & sub-pages */
+.toggle-row{ display:flex; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--paper-line); }
+.toggle-row:last-child{ border-bottom:none; }
+.toggle-label{ font-size:14px; color:var(--ink); margin:0; }
+.toggle-sub{ font-size:11.5px; color:var(--ink-soft); margin:2px 0 0; }
+.toggle-switch{ width:44px; height:26px; border-radius:20px; background:var(--paper-line); position:relative; cursor:pointer; border:none; padding:0; flex-shrink:0; }
+.toggle-switch.on{ background:var(--moss); }
+.toggle-knob{ position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:white; transition:left .15s; }
+.toggle-switch.on .toggle-knob{ left:21px; }
+.menu-item.clickable{ display:flex; align-items:center; justify-content:space-between; cursor:pointer; background:none; border:none; width:100%; text-align:left; font-family:inherit; padding:12px 0; border-bottom:1px solid var(--paper-line); }
+.menu-item.clickable:last-child{ border-bottom:none; }
+.legal-note{ background:#FBEAE4; border:1px dashed var(--rust); border-radius:10px; padding:12px 13px; font-size:12px; color:var(--rust-dark); line-height:1.6; margin-bottom:18px; }
+.legal-block{ margin-bottom:18px; }
+.legal-block h4{ font-family:'Fraunces',serif; font-size:14px; color:var(--ink); margin:0 0 6px; }
+.legal-block p{ font-size:12.5px; color:var(--ink-soft); line-height:1.65; margin:0; }
+.faq-item{ margin-bottom:18px; }
+.faq-q{ font-size:14px; font-weight:600; color:var(--ink); margin:0 0 5px; }
+.faq-a{ font-size:12.5px; color:var(--ink-soft); line-height:1.6; margin:0; }
+
+/* bell / notification feed */
+.bell-btn{ position:relative; background:none; border:none; cursor:pointer; display:flex; padding:0; }
+.bell-dot{ position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--rust); border:1.5px solid var(--ink); }
+.notif-row{ display:flex; align-items:flex-start; gap:12px; padding:14px 0; border-bottom:1px solid var(--paper-line); }
+.notif-row:last-child{ border-bottom:none; }
+.notif-icon{ width:34px; height:34px; border-radius:50%; background:#F4E1D6; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.notif-text{ font-size:13.5px; color:var(--ink); margin:0; line-height:1.5; }
+.notif-time{ font-size:11px; color:var(--ink-soft); margin:3px 0 0; font-family:'IBM Plex Mono',monospace; }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="screen">
+    <div class="statusbar" id="statusbar"><span></span><span></span></div>
+    <div id="screen-content"></div>
+    <div class="navbar">
+      <button class="navbtn" data-screen="dashboard">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1v-9"/></svg>
+        <span>Accueil</span>
+      </button>
+      <button class="navbtn" data-screen="clients">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M15 20c.3-2.3 2-4.5 4.5-4.9"/></svg>
+        <span>Clients</span>
+      </button>
+      <button class="navbtn" data-screen="account">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4.1 3.4-7 7.5-7s7.5 2.9 7.5 7"/></svg>
+        <span>Compte</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://qfdavzzdwwdrjtjjtebw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_4GzkaOG3CFXDZfbTFXVoFw_t8XeNTuI";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function sha256Hex(text){
+  const enc = new TextEncoder().encode(text);
+  const buf = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+// --- Accès base de données (boutiques, clients, entries, client_accounts) ---
+async function dbGetBoutique(phone){
+  const { data, error } = await supabaseClient.from("boutiques").select("*").eq("phone", phone).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+async function dbCreateBoutique(phone, shopName, shopAddress, ownerName, pinHash){
+  const { error } = await supabaseClient.from("boutiques")
+    .insert({ phone, shop_name: shopName, shop_address: shopAddress, owner_name: ownerName || null, pin_hash: pinHash });
+  if (error) throw error;
+}
+async function dbGetClientsForBoutique(boutiquePhone){
+  const { data, error } = await supabaseClient.from("clients").select("*, entries(*)").eq("boutique_phone", boutiquePhone).order("created_at");
+  if (error) throw error;
+  return (data||[]).map(c => ({
+    id: c.id, name: c.name, phone: c.phone,
+    entries: (c.entries||[]).map(e => ({ id:e.id, type:e.type, amount:Number(e.amount), note:e.note||"", date:e.created_at }))
+  }));
+}
+async function dbCreateClient(boutiquePhone, name, phone){
+  const { data, error } = await supabaseClient.from("clients").insert({ boutique_phone: boutiquePhone, name, phone }).select().single();
+  if (error) throw error;
+  return { id: data.id, name: data.name, phone: data.phone, entries: [] };
+}
+async function dbCreateEntry(clientId, type, amount, note){
+  const { data, error } = await supabaseClient.from("entries").insert({ client_id: clientId, type, amount, note: note || null }).select().single();
+  if (error) throw error;
+  return { id: data.id, type: data.type, amount: Number(data.amount), note: data.note||"", date: data.created_at };
+}
+async function dbGetClientAccount(phone){
+  const { data, error } = await supabaseClient.from("client_accounts").select("*").eq("phone", phone).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+async function dbCreateClientAccount(phone, pinHash){
+  const { error } = await supabaseClient.from("client_accounts").insert({ phone, pin_hash: pinHash });
+  if (error) throw error;
+}
+async function dbGetClientRecordsByPhone(phone){
+  const { data, error } = await supabaseClient.from("clients").select("*, entries(*), boutiques(shop_name)").eq("phone", phone).order("created_at");
+  if (error) throw error;
+  return (data||[]).map(c => ({
+    id: c.id, name: c.name, phone: c.phone,
+    shopName: c.boutiques ? c.boutiques.shop_name : "",
+    entries: (c.entries||[]).map(e => ({ id:e.id, type:e.type, amount:Number(e.amount), note:e.note||"", date:e.created_at }))
+  }));
+}
+
+const WAVE_PAYMENT_LINK = "https://pay.wave.com/m/M_sn_jxJNLFXM_qST/c/sn/?amount=2000";
+const AVATAR_COLORS = ["#B5461D","#C98A2C","#3F6B4F","#3B5A7A","#8A4B6B"];
+
+let clients = [];
+
+let state = {
+  mode: null, // null (accueil) | "boutiquier" | "client"
+  screen: "dashboard",
+  selectedId: null,
+  search: "",
+  panel: null,
+  amount: "",
+  note: "",
+  amountError: "",
+  newName: "",
+  newPhone: "",
+  nameError: "",
+
+  // authentification espace client
+  clientAuthStep: "phone", // phone -> otp -> pin-create / pin-login -> done
+  clientPhoneInput: "",
+  otpSent: null,
+  otpError: "",
+  pinError: "",
+  clientRecords: [],
+
+  // authentification espace boutiquier
+  boutiquierAuthStep: "phone", // phone -> otp -> pin-create -> profile-create | pin-login -> done
+  boutiquierPhoneInput: "",
+  boutiquierOtpSent: null,
+  boutiquierOtpError: "",
+  boutiquierPinError: "",
+  pendingBoutiquierPin: "",
+  shopName: "",
+  currentBoutiquierPhone: "",
+  notifSettings: { push: true, sms: true, whatsapp: true },
+  notifications: [],
+};
+
+// (les comptes boutiquier et client sont désormais stockés dans Supabase, voir dbGetBoutique / dbGetClientAccount)
+
+function fmt(n){ return new Intl.NumberFormat("fr-FR").format(Math.round(n)); }
+function timeAgo(d){
+  const dt = new Date(d);
+  return dt.toLocaleDateString("fr-FR",{day:"2-digit",month:"short"}) + " · " + dt.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+}
+function initials(name){ return name.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase(); }
+function balanceOf(c){ return c.entries.reduce((s,e)=> s + (e.type==="dette" ? e.amount : -e.amount), 0); }
+function payWithWave(){ window.open(WAVE_PAYMENT_LINK, "_blank"); }
+
+function showToast(msg){
+  let t = document.getElementById("toast");
+  if (t) t.remove();
+  t = document.createElement("div");
+  t.id = "toast"; t.className = "toast";
+  t.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg> ${msg}`;
+  document.querySelector(".screen").appendChild(t);
+  setTimeout(()=> t.remove(), 2200);
+}
+
+function goto(screen){ state.screen = screen; render(); }
+function openClient(id){ state.selectedId = id; state.screen = "clientDetail"; render(); }
+function openPanel(type){ state.panel = type; state.amount=""; state.note=""; state.amountError=""; render(); }
+function closePanel(){ state.panel = null; render(); }
+
+async function confirmEntry(){
+  const raw = document.getElementById("amount-input").value.replace(",", ".");
+  const val = parseFloat(raw);
+  if (!raw || isNaN(val) || val <= 0){
+    state.amountError = "Entrez un montant valide";
+    render();
+    return;
+  }
+  const note = document.getElementById("note-input") ? document.getElementById("note-input").value : "";
+  const client = clients.find(c=>c.id===state.selectedId);
+  const type = state.panel;
+  try {
+    const entry = await dbCreateEntry(client.id, type, val, note);
+    client.entries.push(entry);
+    showToast(type === "dette" ? "Dette enregistrée" : "Paiement enregistré");
+    state.panel = null;
+    render();
+  } catch(err){
+    state.amountError = "Impossible d'enregistrer (connexion au serveur impossible)";
+    render();
+  }
+}
+
+async function confirmNewClient(){
+  const name = document.getElementById("name-input").value.trim();
+  const phone = document.getElementById("phone-input").value.trim();
+  if (!name){ state.nameError = "Entrez un nom"; render(); return; }
+  try {
+    const newClient = await dbCreateClient(state.currentBoutiquierPhone, name, phone);
+    clients.push(newClient);
+    state.panel = null;
+    state.selectedId = newClient.id;
+    state.screen = "clientDetail";
+    render();
+    showToast("Client ajouté");
+  } catch(err){
+    state.nameError = "Impossible d'ajouter le client (connexion au serveur impossible)";
+    render();
+  }
+}
+
+function normalizePhone(p){ return (p||"").replace(/\D/g,""); }
+
+// Convertit un numéro sénégalais local (77XXXXXXX) en format E.164 (+221XXXXXXX)
+// Ajustez le code pays si vous opérez hors Sénégal
+function toE164(raw){
+  const digits = normalizePhone(raw);
+  if (digits.startsWith("221")) return "+" + digits;
+  if (digits.startsWith("+")) return digits;
+  return "+221" + digits;
+}
+
+function selectMode(m, intent){
+  state.mode = m;
+  state.authIntent = intent || "login"; // "login" ou "register"
+  if (m === "client"){
+    state.clientAuthStep = "phone";
+    state.clientPhoneInput = "";
+    state.clientE164 = "";
+    state.otpError = "";
+    state.pinError = "";
+    state.clientRecords = [];
+  }
+  if (m === "boutiquier"){
+    state.boutiquierAuthStep = "phone";
+    state.boutiquierPhoneInput = "";
+    state.boutiquierE164 = "";
+    state.boutiquierOtpError = "";
+    state.boutiquierPinError = "";
+    state.pendingBoutiquierPin = "";
+  }
+  render();
+}
+function backToWelcome(){ state.mode = null; render(); }
+
+async function sendOtp(){
+  const raw = document.getElementById("client-phone-input").value.trim();
+  const norm = normalizePhone(raw);
+  if (norm.length < 8){ state.otpError = "Entrez un numéro de téléphone valide"; render(); return; }
+  // Formate en E.164 (ex: 77... → +22177...)
+  const e164 = toE164(raw);
+  state.clientPhoneInput = raw;
+  state.clientE164 = e164;
+  state.otpError = "";
+  try {
+    const { error } = await supabaseClient.auth.signInWithOtp({ phone: e164 });
+    if (error) throw error;
+    state.clientAuthStep = "otp";
+    showToast("Code envoyé par SMS");
+  } catch(err){
+    state.otpError = "Impossible d'envoyer le code : " + (err.message || "erreur réseau");
+  }
+  render();
+}
+
+async function resendOtp(){
+  const { error } = await supabaseClient.auth.signInWithOtp({ phone: state.clientE164 });
+  if (error){ showToast("Échec du renvoi"); return; }
+  showToast("Nouveau code envoyé");
+}
+
+async function verifyOtp(){
+  const val = document.getElementById("otp-input").value.trim();
+  if (!val || val.length < 4){ state.otpError = "Entrez le code à 4 chiffres reçu par SMS"; render(); return; }
+  state.otpError = "";
+  try {
+    const { error } = await supabaseClient.auth.verifyOtp({ phone: state.clientE164, token: val, type: "sms" });
+    if (error) throw error;
+    const norm = normalizePhone(state.clientPhoneInput);
+    const existing = await dbGetClientAccount(norm);
+    state.clientAuthStep = existing ? "pin-login" : "pin-create";
+  } catch(err){
+    state.otpError = "Code incorrect ou expiré, réessayez";
+  }
+  render();
+}
+
+async function createPin(){
+  const p1 = document.getElementById("pin-input").value.trim();
+  const p2 = document.getElementById("pin-confirm-input").value.trim();
+  if (!/^\d{4}$/.test(p1)){ state.pinError = "Le code doit contenir exactement 4 chiffres"; render(); return; }
+  if (p1 !== p2){ state.pinError = "Les deux codes ne correspondent pas"; render(); return; }
+  try {
+    const pinHash = await sha256Hex(p1);
+    await dbCreateClientAccount(normalizePhone(state.clientPhoneInput), pinHash);
+    state.pinError = "";
+    await finishClientLogin();
+  } catch(err){
+    state.pinError = "Impossible de créer le compte (connexion au serveur impossible)";
+    render();
+  }
+}
+
+async function loginWithPin(){
+  const p = document.getElementById("pin-login-input").value.trim();
+  const norm = normalizePhone(state.clientPhoneInput);
+  try {
+    const account = await dbGetClientAccount(norm);
+    const pinHash = await sha256Hex(p);
+    if (!account || pinHash !== account.pin_hash){ state.pinError = "Code incorrect"; render(); return; }
+    state.pinError = "";
+    await finishClientLogin();
+  } catch(err){
+    state.pinError = "Connexion au serveur impossible";
+    render();
+  }
+}
+
+async function finishClientLogin(){
+  const norm = normalizePhone(state.clientPhoneInput);
+  try {
+    state.clientRecords = await dbGetClientRecordsByPhone(norm);
+  } catch(err){
+    state.clientRecords = [];
+  }
+  state.clientAuthStep = "done";
+  render();
+}
+
+function clientLogout(){ state.mode = null; render(); }
+
+async function sendBoutiquierOtp(){
+  const raw = document.getElementById("boutiquier-phone-input").value.trim();
+  const norm = normalizePhone(raw);
+  if (norm.length < 8){ state.boutiquierOtpError = "Entrez un numéro de téléphone valide"; render(); return; }
+  const e164 = toE164(raw);
+  state.boutiquierPhoneInput = raw;
+  state.boutiquierE164 = e164;
+  state.boutiquierOtpError = "";
+  try {
+    const { error } = await supabaseClient.auth.signInWithOtp({ phone: e164 });
+    if (error) throw error;
+    state.boutiquierAuthStep = "otp";
+    showToast("Code envoyé par SMS");
+  } catch(err){
+    state.boutiquierOtpError = "Impossible d'envoyer le code : " + (err.message || "erreur réseau");
+  }
+  render();
+}
+
+async function resendBoutiquierOtp(){
+  const { error } = await supabaseClient.auth.signInWithOtp({ phone: state.boutiquierE164 });
+  if (error){ showToast("Échec du renvoi"); return; }
+  showToast("Nouveau code envoyé");
+}
+
+async function verifyBoutiquierOtp(){
+  const val = document.getElementById("boutiquier-otp-input").value.trim();
+  if (!val || val.length < 4){ state.boutiquierOtpError = "Entrez le code à 4 chiffres reçu par SMS"; render(); return; }
+  state.boutiquierOtpError = "";
+  try {
+    const { error } = await supabaseClient.auth.verifyOtp({ phone: state.boutiquierE164, token: val, type: "sms" });
+    if (error) throw error;
+    const norm = normalizePhone(state.boutiquierPhoneInput);
+    const existing = await dbGetBoutique(norm);
+    state.boutiquierAuthStep = existing ? "pin-login" : "pin-create";
+  } catch(err){
+    state.boutiquierOtpError = "Code incorrect ou expiré, réessayez";
+  }
+  render();
+}
+
+function createBoutiquierPin(){
+  const p1 = document.getElementById("boutiquier-pin-input").value.trim();
+  const p2 = document.getElementById("boutiquier-pin-confirm-input").value.trim();
+  if (!/^\d{4}$/.test(p1)){ state.boutiquierPinError = "Le code doit contenir exactement 4 chiffres"; render(); return; }
+  if (p1 !== p2){ state.boutiquierPinError = "Les deux codes ne correspondent pas"; render(); return; }
+  state.pendingBoutiquierPin = p1;
+  state.boutiquierPinError = "";
+  state.boutiquierAuthStep = "profile-create";
+  render();
+}
+
+async function finishBoutiquierProfile(){
+  const shop = document.getElementById("shop-name-input").value.trim();
+  const address = document.getElementById("shop-address-input").value.trim();
+  const owner = document.getElementById("owner-name-input").value.trim();
+  if (!shop){ state.boutiquierPinError = "Entrez le nom de votre boutique"; render(); return; }
+  if (!address){ state.boutiquierPinError = "Entrez l'adresse de votre boutique"; render(); return; }
+  const norm = normalizePhone(state.boutiquierPhoneInput);
+  try {
+    const pinHash = await sha256Hex(state.pendingBoutiquierPin);
+    await dbCreateBoutique(norm, shop, address, owner, pinHash);
+    clients = [];
+    state.shopName = shop;
+    state.shopAddress = address;
+    state.currentBoutiquierPhone = norm;
+    state.boutiquierPinError = "";
+    state.boutiquierAuthStep = "done";
+    state.screen = "dashboard";
+    seedNotifications();
+    render();
+    showToast("Compte créé");
+  } catch(err){
+    state.boutiquierPinError = "Impossible de créer le compte (connexion au serveur impossible)";
+    render();
+  }
+}
+
+async function loginWithBoutiquierPin(){
+  const p = document.getElementById("boutiquier-pin-login-input").value.trim();
+  const norm = normalizePhone(state.boutiquierPhoneInput);
+  try {
+    const account = await dbGetBoutique(norm);
+    const pinHash = await sha256Hex(p);
+    if (!account || pinHash !== account.pin_hash){ state.boutiquierPinError = "Code incorrect"; render(); return; }
+    clients = await dbGetClientsForBoutique(norm);
+    state.shopName = account.shop_name;
+    state.shopAddress = account.shop_address || "";
+    state.currentBoutiquierPhone = norm;
+    state.boutiquierPinError = "";
+    state.boutiquierAuthStep = "done";
+    state.screen = "dashboard";
+    seedNotifications();
+    render();
+  } catch(err){
+    state.boutiquierPinError = "Connexion au serveur impossible";
+    render();
+  }
+}
+
+function boutiquierLogout(){ state.mode = null; render(); }
+
+function iconArrowUpRight(color){ return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`; }
+function iconArrowDownLeft(color){ return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2"><path d="M17 7L7 17"/><path d="M16 17H7V8"/></svg>`; }
+
+function renderDashboard(){
+  const total = clients.reduce((s,c)=> s + Math.max(balanceOf(c),0), 0);
+  const activity = clients.flatMap(c => c.entries.map(e => ({...e, clientName:c.name, clientId:c.id})))
+    .sort((a,b)=> new Date(b.date) - new Date(a.date)).slice(0,5);
+
+  return `
+    <div class="hero">
+      <div class="hero-top">
+        <div>
+          <p class="eyebrow">LE CARNET DU BOUTIQUIER</p>
+          <h1 class="hero-title">${state.shopName}</h1>
+        </div>
+        <button class="bell-btn" onclick="openNotifFeed()" aria-label="Notifications">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--paper)" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+          ${state.notifications.some(n=>!n.read) ? `<span class="bell-dot"></span>` : ""}
+        </button>
+      </div>
+      <p class="hero-sub">Total des créances en cours</p>
+      <p class="hero-total">${fmt(total)} <small>FCFA</small></p>
+      <p class="hero-sub" style="margin-top:4px;">${clients.length} clients suivis</p>
+    </div>
+    <div class="px5" style="padding-top:20px;padding-bottom:12px;">
+      <h2 class="section-title">Dernières activités</h2>
+      <div>
+        ${activity.map((e,i)=>`
+          <div class="activity-row ${i<activity.length-1 ? 'border':''}" onclick="openClient(${e.clientId})">
+            <div class="avatar-sm ${e.type}">${e.type==="dette" ? iconArrowUpRight("#7C2F13") : iconArrowDownLeft("#294735")}</div>
+            <div style="flex:1;min-width:0;">
+              <p class="activity-name">${e.clientName}</p>
+              <p class="activity-meta">${e.type==="dette" ? (e.note||"Dette") : "Paiement"} · ${timeAgo(e.date)}</p>
+            </div>
+            <p class="amount ${e.type}">${e.type==="dette"?"+":"-"}${fmt(e.amount)}</p>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+    <div class="px5" style="padding-bottom:24px;">
+      <button class="premium-banner" onclick="payWithWave()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2"><path d="M2 20h20"/><path d="M4 20V10l4-4 4 5 4-6 4 5v10"/></svg>
+        <div style="flex:1;">
+          <p class="premium-title">Passer en Premium</p>
+          <p class="premium-sub">Clients illimités + relances auto — 2 000 FCFA/mois</p>
+        </div>
+      </button>
+    </div>
+  `;
+}
+
+function renderClients(){
+  const filtered = clients.filter(c => c.name.toLowerCase().includes(state.search.toLowerCase()))
+    .sort((a,b)=> balanceOf(b) - balanceOf(a));
+  return `
+    <div class="px5" style="padding-top:16px;">
+      <div class="list-header">
+        <h1 class="h1">Clients</h1>
+        <button class="round-btn" onclick="openPanel('client')" aria-label="Ajouter un client">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--paper)" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <div class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input id="search-input" placeholder="Rechercher un client" value="${state.search}" oninput="state.search=this.value; renderInto('clients-list')">
+      </div>
+      <div id="clients-list">${renderClientsListRows(filtered)}</div>
+    </div>
+  `;
+}
+function renderClientsListRows(filtered){
+  if (filtered.length === 0) return `<p class="empty">Aucun client trouvé</p>`;
+  return filtered.map((c,i)=>{
+    const bal = balanceOf(c);
+    return `
+      <button class="client-row ${i<filtered.length-1?'border':''}" onclick="openClient(${c.id})">
+        <div class="avatar" style="background:${AVATAR_COLORS[i % AVATAR_COLORS.length]}">${initials(c.name)}</div>
+        <div style="flex:1;min-width:0;">
+          <p class="client-name">${c.name}</p>
+          <p class="client-phone">${c.phone}</p>
+        </div>
+        ${bal > 0 ? `<p class="amount dette">${fmt(bal)}</p>` : `<span class="badge-uptodate">À jour</span>`}
+      </button>
+    `;
+  }).join("");
+}
+
+function renderClientDetail(){
+  const client = clients.find(c=>c.id===state.selectedId);
+  if (!client) return `<p class="empty">Client introuvable</p>`;
+  const bal = balanceOf(client);
+  const sorted = [...client.entries].sort((a,b)=> new Date(b.date)-new Date(a.date));
+  return `
+    <div class="detail-header">
+      <button class="back-btn" onclick="goto('clients')" aria-label="Retour">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <p class="detail-title">Fiche client</p>
+    </div>
+    <div class="detail-profile">
+      <div class="avatar-lg">${initials(client.name)}</div>
+      <p class="detail-name">${client.name}</p>
+      <div class="detail-phone">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2.2"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.3 1.8.6 2.7a2 2 0 01-.5 2.1L8 9.7a16 16 0 006.3 6.3l1.2-1.2a2 2 0 012.1-.5c.9.3 1.8.5 2.7.6a2 2 0 011.7 2z"/></svg>
+        ${client.phone}
+      </div>
+      <div class="balance-wrap">
+        <div>
+          <p class="balance-label">Solde actuel</p>
+          <p class="balance-val" style="color:${bal>0?'var(--rust-dark)':'var(--moss-dark)'}">${fmt(bal)} <small>FCFA</small></p>
+        </div>
+        ${bal===0 ? `<div class="stamp" style="width:62px;height:62px;border:2px solid var(--moss);outline:1px solid var(--moss);outline-offset:3px;color:var(--moss);font-size:9px;padding:4px;">À JOUR</div>` : ""}
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn-debt" onclick="openPanel('dette')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg> Nouvelle dette
+      </button>
+      <button class="btn-pay" onclick="openPanel('paiement')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--moss-dark)" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> Paiement
+      </button>
+    </div>
+    ${bal>0 ? `
+    <button class="remind-btn" onclick='sendReminder(${JSON.stringify(client.name)})'>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 13c0 2 1.8 4 4 4"/></svg>
+      Envoyer un rappel WhatsApp
+    </button>` : ""}
+    <div class="history-wrap">
+      <div class="stitch" style="min-height:${sorted.length*58}px"></div>
+      <div class="history-list">
+        ${sorted.length===0 ? `<p class="empty" style="text-align:left;padding:0;">Aucune transaction pour ce client.</p>` : sorted.map(e=>`
+          <div class="hist-row">
+            <div>
+              <p class="hist-note">${e.type==="dette" ? (e.note||"Dette") : "Paiement reçu"}</p>
+              <p class="hist-date">${timeAgo(e.date)}</p>
+            </div>
+            <p class="amount ${e.type}">${e.type==="dette"?"+":"-"}${fmt(e.amount)}</p>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderAccount(){
+  return `
+    <div class="px5" style="padding-top:16px;">
+      <h1 class="h1" style="margin-bottom:16px;">Mon compte</h1>
+      <div class="account-top">
+        <div class="avatar-acc">${initials(state.shopName || "BN")}</div>
+        <div>
+          <p style="font-weight:600;font-size:15px;color:var(--ink);margin:0;">${state.shopName}</p>
+          <p style="font-size:12.5px;color:var(--ink-soft);margin:2px 0 0;">${state.shopAddress || ""}</p>
+          <p style="font-size:12.5px;color:var(--ink-soft);margin:2px 0 0;">${state.boutiquierPhoneInput}</p>
+        </div>
+      </div>
+      <div class="plan-card">
+        <div class="plan-row">
+          <p style="font-weight:600;font-size:14px;color:var(--ink);margin:0;">Formule Gratuite</p>
+          <span class="plan-chip">${clients.length} / 10 clients</span>
+        </div>
+        <div class="plan-bar"><div class="plan-bar-fill"></div></div>
+        <button class="plan-btn" onclick="payWithWave()">Payer avec Wave — 2 000 FCFA/mois</button>
+      </div>
+      <div>
+        ${[["Notifications","notifications"],["Exporter mon carnet","export"],["Mentions légales & confidentialité","legal"],["Aide","help"]].map(([label,key])=>`
+          <button class="menu-item clickable" onclick="goto('${key}')">
+            ${label}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        `).join("")}
+        <div class="menu-item" style="cursor:pointer;color:var(--rust-dark);" onclick="boutiquierLogout()">Se déconnecter</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderBoutiquierAuth(){
+  const step = state.boutiquierAuthStep;
+  const backChevron = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>`;
+
+  if (step === "phone"){
+    return `
+      <div class="auth-wrap">
+        <button class="auth-back" onclick="backToWelcome()" aria-label="Retour">${backChevron}</button>
+        <p class="auth-title">${state.authIntent === 'register' ? 'Créer un compte' : 'Se connecter'}</p>
+        <p class="auth-sub">${state.authIntent === 'register' ? 'Entrez votre numéro pour créer votre compte boutiquier.' : 'Entrez votre numéro pour vous connecter à votre boutique.'}</p>
+        <label class="field-label">NUMÉRO DE TÉLÉPHONE</label>
+        <input id="boutiquier-phone-input" class="text-input" placeholder="77 000 00 00" inputmode="tel" style="margin-top:6px;">
+        ${state.boutiquierOtpError ? `<p class="error-text" style="margin-top:-12px;">${state.boutiquierOtpError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="sendBoutiquierOtp()">Recevoir le code</button>
+      </div>
+    `;
+  }
+
+  if (step === "otp"){
+    return `
+      <div class="auth-wrap">
+        <button class="auth-back" onclick="state.boutiquierAuthStep='phone'; render();" aria-label="Retour">${backChevron}</button>
+        <p class="auth-title">Vérification</p>
+        <p class="auth-sub">Entrez le code à 6 chiffres envoyé par SMS au ${state.boutiquierPhoneInput}.</p>
+        <input id="boutiquier-otp-input" class="big-input" maxlength="6" inputmode="numeric" placeholder="••••••">
+        ${state.boutiquierOtpError ? `<p class="error-text" style="text-align:center;">${state.boutiquierOtpError}</p>` : `<p class="field-hint">&nbsp;</p>`}
+        <button class="submit-btn" style="background:var(--ink);" onclick="verifyBoutiquierOtp()">Vérifier</button>
+        <button class="resend-link" onclick="resendBoutiquierOtp()">Renvoyer le code</button>
+      </div>
+    `;
+  }
+
+  if (step === "pin-create"){
+    return `
+      <div class="auth-wrap">
+        <p class="auth-title">Créer votre code</p>
+        <p class="auth-sub">Choisissez un code à 4 chiffres pour vous connecter la prochaine fois.</p>
+        <label class="field-label">NOUVEAU CODE</label>
+        <input id="boutiquier-pin-input" class="big-input" style="margin-top:6px;" type="password" maxlength="4" inputmode="numeric" placeholder="••••">
+        <label class="field-label">CONFIRMER LE CODE</label>
+        <input id="boutiquier-pin-confirm-input" class="big-input" style="margin-top:6px;" type="password" maxlength="4" inputmode="numeric" placeholder="••••">
+        ${state.boutiquierPinError ? `<p class="error-text" style="text-align:center;">${state.boutiquierPinError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="createBoutiquierPin()">Continuer</button>
+      </div>
+    `;
+  }
+
+  if (step === "profile-create"){
+    return `
+      <div class="auth-wrap">
+        <p class="auth-title">Votre boutique</p>
+        <p class="auth-sub">Ces informations apparaîtront sur votre tableau de bord. Vous pourrez ensuite ajouter vos clients un par un.</p>
+        <label class="field-label">NOM DE LA BOUTIQUE</label>
+        <input id="shop-name-input" class="text-input" placeholder="ex : Boutique Baye Niass" style="margin-top:6px;">
+        <label class="field-label">ADRESSE DE LA BOUTIQUE</label>
+        <input id="shop-address-input" class="text-input" placeholder="ex : Sinthiou Bamambé, Matam">
+        <label class="field-label">VOTRE NOM (FACULTATIF)</label>
+        <input id="owner-name-input" class="text-input" placeholder="ex : Baye Niass">
+        ${state.boutiquierPinError ? `<p class="error-text" style="margin-top:-12px;">${state.boutiquierPinError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="finishBoutiquierProfile()">Créer mon compte</button>
+      </div>
+    `;
+  }
+
+  if (step === "pin-login"){
+    return `
+      <div class="auth-wrap">
+        <button class="auth-back" onclick="backToWelcome()" aria-label="Retour">${backChevron}</button>
+        <p class="auth-title">Content de vous revoir</p>
+        <p class="auth-sub">Entrez votre code à 4 chiffres.</p>
+        <input id="boutiquier-pin-login-input" class="big-input" type="password" maxlength="4" inputmode="numeric" placeholder="••••">
+        ${state.boutiquierPinError ? `<p class="error-text" style="text-align:center;">${state.boutiquierPinError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="loginWithBoutiquierPin()">Se connecter</button>
+      </div>
+    `;
+  }
+
+  return "";
+}
+
+function renderWelcome(){
+  return `
+    <div class="welcome">
+      <div class="welcome-logo">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8">
+          <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
+          <path d="M8 7h8M8 11h5"/>
+        </svg>
+      </div>
+      <p class="welcome-eyebrow">LE CARNET DU BOUTIQUIER</p>
+      <h1 class="welcome-title">Bienvenue</h1>
+      <p class="welcome-sub">Votre carnet de dettes numérique,<br>simple et sécurisé.</p>
+
+      <div class="welcome-cards">
+
+        <div class="welcome-card boutiquier" style="flex-direction:column;align-items:flex-start;gap:12px;">
+          <div style="display:flex;align-items:center;gap:12px;width:100%;">
+            <div class="welcome-card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 22V12h6v10"/>
+              </svg>
+            </div>
+            <div style="flex:1;">
+              <p class="welcome-card-label">Espace Boutiquier</p>
+              <p class="welcome-card-sub">Gérez vos clients et leurs dettes</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;width:100%;">
+            <button onclick="selectMode('boutiquier','login')"
+              style="flex:1;padding:10px 0;border-radius:10px;background:rgba(0,0,0,0.18);border:none;color:var(--ink-dark);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;">
+              Se connecter
+            </button>
+            <button onclick="selectMode('boutiquier','register')"
+              style="flex:1;padding:10px 0;border-radius:10px;background:rgba(0,0,0,0.12);border:1.5px solid rgba(0,0,0,0.2);color:var(--ink-dark);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;">
+              Créer un compte
+            </button>
+          </div>
+        </div>
+
+        <div class="welcome-card client" style="flex-direction:column;align-items:flex-start;gap:12px;">
+          <div style="display:flex;align-items:center;gap:12px;width:100%;">
+            <div class="welcome-card-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">
+                <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+              </svg>
+            </div>
+            <div style="flex:1;">
+              <p class="welcome-card-label">Espace Client</p>
+              <p class="welcome-card-sub">Consultez vos dettes en boutique</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;width:100%;">
+            <button onclick="selectMode('client','login')"
+              style="flex:1;padding:10px 0;border-radius:10px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:var(--paper);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;">
+              Se connecter
+            </button>
+            <button onclick="selectMode('client','register')"
+              style="flex:1;padding:10px 0;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.15);color:var(--paper);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;">
+              Créer un compte
+            </button>
+          </div>
+        </div>
+
+      </div>
+      <p class="welcome-footer">Vos données sont chiffrées et stockées<br>de façon sécurisée.</p>
+    </div>
+  `;
+}
+
+function renderClientAuth(){
+  const step = state.clientAuthStep;
+
+  if (step === "phone"){
+    return `
+      <div class="auth-wrap">
+        <button class="auth-back" onclick="backToWelcome()" aria-label="Retour">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <p class="auth-title">${state.authIntent === 'register' ? 'Créer un compte' : 'Se connecter'}</p>
+        <p class="auth-sub">${state.authIntent === 'register' ? 'Entrez votre numéro pour créer votre espace client.' : 'Entrez votre numéro pour accéder à vos dettes.'}</p>
+        <label class="field-label">NUMÉRO DE TÉLÉPHONE</label>
+        <input id="client-phone-input" class="text-input" placeholder="77 000 00 00" inputmode="tel" style="margin-top:6px;">
+        ${state.otpError ? `<p class="error-text" style="margin-top:-12px;">${state.otpError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="sendOtp()">Recevoir le code</button>
+      </div>
+    `;
+  }
+
+  if (step === "otp"){
+    return `
+      <div class="auth-wrap">
+        <button class="auth-back" onclick="state.clientAuthStep='phone'; render();" aria-label="Retour">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <p class="auth-title">Vérification</p>
+        <p class="auth-sub">Entrez le code à 6 chiffres envoyé par SMS au ${state.clientPhoneInput}.</p>
+        <input id="otp-input" class="big-input" maxlength="6" inputmode="numeric" placeholder="••••••">
+        ${state.otpError ? `<p class="error-text" style="text-align:center;">${state.otpError}</p>` : `<p class="field-hint">&nbsp;</p>`}
+        <button class="submit-btn" style="background:var(--ink);" onclick="verifyOtp()">Vérifier</button>
+        <button class="resend-link" onclick="resendOtp()">Renvoyer le code</button>
+      </div>
+    `;
+  }
+
+  if (step === "pin-create"){
+    return `
+      <div class="auth-wrap">
+        <p class="auth-title">Créer votre code</p>
+        <p class="auth-sub">Choisissez un code à 4 chiffres pour vous connecter la prochaine fois.</p>
+        <label class="field-label">NOUVEAU CODE</label>
+        <input id="pin-input" class="big-input" style="margin-top:6px;" type="password" maxlength="4" inputmode="numeric" placeholder="••••">
+        <label class="field-label">CONFIRMER LE CODE</label>
+        <input id="pin-confirm-input" class="big-input" style="margin-top:6px;" type="password" maxlength="4" inputmode="numeric" placeholder="••••">
+        ${state.pinError ? `<p class="error-text" style="text-align:center;">${state.pinError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="createPin()">Valider</button>
+      </div>
+    `;
+  }
+
+  if (step === "pin-login"){
+    return `
+      <div class="auth-wrap">
+        <button class="auth-back" onclick="backToWelcome()" aria-label="Retour">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <p class="auth-title">Content de vous revoir</p>
+        <p class="auth-sub">Entrez votre code à 4 chiffres.</p>
+        <input id="pin-login-input" class="big-input" type="password" maxlength="4" inputmode="numeric" placeholder="••••">
+        ${state.pinError ? `<p class="error-text" style="text-align:center;">${state.pinError}</p>` : ""}
+        <button class="submit-btn" style="background:var(--ink);margin-top:6px;" onclick="loginWithPin()">Se connecter</button>
+      </div>
+    `;
+  }
+
+  if (step === "done") return renderClientSpace();
+  return "";
+}
+
+function renderClientSpace(){
+  const records = state.clientRecords || [];
+  return `
+    <div class="client-topbar">
+      <p class="client-topbar-title">Mon espace</p>
+      <button class="logout-btn" onclick="clientLogout()">Déconnexion</button>
+    </div>
+    ${records.length === 0 ? `
+      <div class="px5" style="padding-top:20px;">
+        <p class="empty">Aucune boutique ne vous a encore enregistré avec ce numéro. Dès qu'un boutiquier ajoutera une dette à votre nom, elle apparaîtra ici.</p>
+      </div>
+    ` : records.map((client, i) => `
+      ${i > 0 ? `<div style="height:1px;background:var(--paper-line);margin:10px 20px 0;"></div>` : ""}
+      <div class="detail-profile" style="padding-top:16px;padding-bottom:10px;">
+        <p class="field-label" style="margin-bottom:6px;">${client.shopName || "BOUTIQUE"}</p>
+        <div class="avatar-lg" style="width:52px;height:52px;font-size:17px;">${initials(client.name)}</div>
+        <p class="detail-name">${client.name}</p>
+        <p class="balance-label">Solde chez cette boutique</p>
+        <p class="balance-val" style="color:${balanceOf(client)>0?'var(--rust-dark)':'var(--moss-dark)'}">${fmt(balanceOf(client))} <small>FCFA</small></p>
+      </div>
+      <div class="history-wrap">
+        <div class="stitch" style="min-height:${client.entries.length*58}px"></div>
+        <div class="history-list">
+          ${client.entries.length === 0 ? `<p class="empty" style="text-align:left;padding:0;">Aucune transaction pour le moment.</p>` : [...client.entries].sort((a,b)=> new Date(b.date)-new Date(a.date)).map(e=>`
+            <div class="hist-row">
+              <div>
+                <p class="hist-note">${e.type==="dette" ? (e.note||"Dette") : "Paiement reçu"}</p>
+                <p class="hist-date">${timeAgo(e.date)}</p>
+              </div>
+              <p class="amount ${e.type}">${e.type==="dette"?"+":"-"}${fmt(e.amount)}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `).join("")}
+  `;
+}
+
+function toggleNotif(key){ state.notifSettings[key] = !state.notifSettings[key]; render(); }
+
+function seedNotifications(){
+  const overdue = clients.filter(c => balanceOf(c) > 0)
+    .sort((a,b)=> balanceOf(b) - balanceOf(a)).slice(0,4)
+    .map(c => ({ id: "bal-"+c.id, icon:"debt", text: `${c.name} doit encore ${fmt(balanceOf(c))} FCFA`, date: new Date().toISOString(), read:false }));
+  state.notifications = [
+    { id:"welcome", icon:"info", text:"Bienvenue sur Le Carnet du Boutiquier ! Ajoutez vos premiers clients depuis l'onglet Clients.", date:new Date().toISOString(), read:false },
+    ...overdue,
+  ];
+}
+
+function sendReminder(clientName){
+  state.notifications.unshift({ id:"remind-"+Date.now(), icon:"remind", text:`Rappel WhatsApp envoyé à ${clientName}`, date:new Date().toISOString(), read:false });
+  showToast("Rappel WhatsApp envoyé");
+}
+
+function openNotifFeed(){
+  state.notifications.forEach(n => n.read = true);
+  state.screen = "notifFeed";
+  render();
+}
+
+function notifIcon(type){
+  if (type === "remind") return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--rust-dark)" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 13c0 2 1.8 4 4 4"/></svg>`;
+  if (type === "debt") return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--rust-dark)" stroke-width="2.2"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>`;
+  return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--rust-dark)" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>`;
+}
+
+function renderNotifFeed(){
+  const header = `
+    <div class="detail-header">
+      <button class="back-btn" onclick="goto('dashboard')" aria-label="Retour">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <p class="detail-title">Notifications</p>
+    </div>
+  `;
+  if (state.notifications.length === 0){
+    return header + `<div class="px5"><p class="empty">Aucune notification pour le moment.</p></div>`;
+  }
+  return header + `
+    <div class="px5" style="padding-top:4px;">
+      ${state.notifications.map(n => `
+        <div class="notif-row">
+          <div class="notif-icon">${notifIcon(n.icon)}</div>
+          <div>
+            <p class="notif-text">${n.text}</p>
+            <p class="notif-time">${timeAgo(n.date)}</p>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function exportCarnetCSV(){
+  const rows = [["Client","Téléphone","Type","Montant (FCFA)","Note","Date"]];
+  clients.forEach(c=>{
+    c.entries.forEach(e=>{
+      rows.push([c.name, c.phone, e.type, e.amount, e.note||"", new Date(e.date).toLocaleString("fr-FR")]);
+    });
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "carnet_" + (state.shopName || "boutique").trim().replace(/\s+/g,"_") + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("Export téléchargé");
+}
+
+function subHeader(title){
+  return `
+    <div class="detail-header">
+      <button class="back-btn" onclick="goto('account')" aria-label="Retour">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <p class="detail-title">${title}</p>
+    </div>
+  `;
+}
+
+function renderNotifications(){
+  const n = state.notifSettings;
+  return subHeader("Notifications") + `
+    <div class="px5" style="padding-top:4px;">
+      <div class="toggle-row">
+        <div><p class="toggle-label">Notifications push</p><p class="toggle-sub">Alertes dans l'application</p></div>
+        <button class="toggle-switch ${n.push?'on':''}" onclick="toggleNotif('push')" aria-label="Notifications push"><span class="toggle-knob"></span></button>
+      </div>
+      <div class="toggle-row">
+        <div><p class="toggle-label">Rappels par SMS</p><p class="toggle-sub">Relance automatique des clients</p></div>
+        <button class="toggle-switch ${n.sms?'on':''}" onclick="toggleNotif('sms')" aria-label="Rappels SMS"><span class="toggle-knob"></span></button>
+      </div>
+      <div class="toggle-row">
+        <div><p class="toggle-label">Rappels par WhatsApp</p><p class="toggle-sub">Message pré-rempli envoyé au client</p></div>
+        <button class="toggle-switch ${n.whatsapp?'on':''}" onclick="toggleNotif('whatsapp')" aria-label="Rappels WhatsApp"><span class="toggle-knob"></span></button>
+      </div>
+    </div>
+  `;
+}
+
+function renderExport(){
+  return subHeader("Exporter mon carnet") + `
+    <div class="px5" style="padding-top:12px;">
+      <p style="font-size:13px;color:var(--ink-soft);line-height:1.65;margin-bottom:20px;">
+        Téléchargez la liste de vos clients ainsi que l'historique complet de leurs dettes et paiements, au format CSV (compatible Excel).
+      </p>
+      <button class="submit-btn" style="background:var(--ink);" onclick="exportCarnetCSV()">Télécharger le fichier CSV</button>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin-top:14px;text-align:center;">${clients.length} client(s), ${clients.reduce((s,c)=>s+c.entries.length,0)} transaction(s)</p>
+    </div>
+  `;
+}
+
+function renderLegal(){
+  return subHeader("Mentions légales & confidentialité") + `
+    <div class="px5" style="padding-top:8px;">
+      <div class="legal-note">
+        Contenu à titre indicatif uniquement — texte générique non vérifié par un juriste. Avant publication sur les stores, faites relire et adapter ces mentions par un professionnel du droit, en tenant compte de la loi sénégalaise n° 2008-12 sur la protection des données à caractère personnel.
+      </div>
+      <div class="legal-block">
+        <h4>Éditeur</h4>
+        <p>${state.shopName || "[Nom de la boutique]"} — ${state.shopAddress || "[Adresse]"}. Application exploitée à titre de commerçant individuel.</p>
+      </div>
+      <div class="legal-block">
+        <h4>Données collectées</h4>
+        <p>Numéro de téléphone du boutiquier et de ses clients, noms, historique des dettes et paiements. Ces données sont utilisées uniquement pour le suivi des comptes entre le boutiquier et ses clients.</p>
+      </div>
+      <div class="legal-block">
+        <h4>Conservation</h4>
+        <p>Les données sont conservées tant que le compte reste actif. Le boutiquier peut demander la suppression de son compte et de ses données à tout moment.</p>
+      </div>
+      <div class="legal-block">
+        <h4>Droits des utilisateurs</h4>
+        <p>Chaque client peut consulter son propre historique de dettes via son espace personnel. Toute contestation d'un montant doit être adressée directement au boutiquier concerné.</p>
+      </div>
+      <div class="legal-block">
+        <h4>Contact</h4>
+        <p>[Adresse e-mail ou numéro de contact à renseigner]</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderHelp(){
+  const faqs = [
+    ["Comment ajouter un client ?", "Depuis l'onglet Clients, appuyez sur le bouton + en haut à droite, puis renseignez son nom et son numéro de téléphone."],
+    ["Comment enregistrer une dette ?", "Ouvrez la fiche du client concerné, appuyez sur « Nouvelle dette », indiquez le montant et une note facultative."],
+    ["Comment enregistrer un paiement ?", "Depuis la fiche client, appuyez sur « Paiement » et indiquez le montant réglé, partiel ou total."],
+    ["Le client peut-il voir son solde ?", "Oui, via l'Espace Client : il crée un compte avec son numéro de téléphone et un code à 4 chiffres, puis consulte son historique en lecture seule."],
+    ["Comment passer à la formule Premium ?", "Depuis le tableau de bord ou la page Mon compte, appuyez sur le bandeau Premium pour payer via Wave."],
+  ];
+  return subHeader("Aide") + `
+    <div class="px5" style="padding-top:12px;">
+      ${faqs.map(([q,a])=>`
+        <div class="faq-item">
+          <p class="faq-q">${q}</p>
+          <p class="faq-a">${a}</p>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderPanel(){
+  if (!state.panel) return "";
+  const isClient = state.panel === "client";
+  const titles = { dette:"Nouvelle dette", paiement:"Enregistrer un paiement", client:"Nouveau client" };
+  const borderColor = state.panel==="paiement" ? "var(--moss)" : state.panel==="client" ? "var(--gold)" : "var(--rust)";
+  return `
+    <div class="overlay" onclick="closePanel()">
+      <div class="panel" style="border-top-color:${borderColor}" onclick="event.stopPropagation()">
+        <div class="panel-head">
+          <h3 class="panel-title">${titles[state.panel]}</h3>
+          <button class="close-btn" onclick="closePanel()" aria-label="Fermer">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        ${!isClient ? `
+          <label class="field-label">MONTANT (FCFA)</label>
+          <input id="amount-input" class="amount-input" style="color:${state.panel==='paiement'?'var(--moss-dark)':'var(--rust-dark)'}" inputmode="decimal" placeholder="0" value="${state.amount}" oninput="state.amount=this.value; state.amountError='';">
+          ${state.amountError ? `<p class="error-text">${state.amountError}</p>` : ""}
+          <div class="chips">
+            ${[500,1000,2500,5000].map(v=>`<button class="chip" onclick="document.getElementById('amount-input').value='${v}'; state.amount='${v}'; state.amountError='';">${fmt(v)}</button>`).join("")}
+          </div>
+          ${state.panel==="dette" ? `
+            <label class="field-label">NOTE (FACULTATIF)</label>
+            <input id="note-input" class="text-input" placeholder="ex : 1 sac de riz">
+          ` : ""}
+          <button class="submit-btn" style="background:${state.panel==='paiement'?'var(--moss)':'var(--rust)'}" onclick="confirmEntry()">
+            ${state.panel==="dette" ? "Enregistrer la dette" : "Enregistrer le paiement"}
+          </button>
+        ` : `
+          <label class="field-label">NOM COMPLET</label>
+          <input id="name-input" class="text-input" placeholder="ex : Awa Diallo" oninput="state.nameError=''">
+          ${state.nameError ? `<p class="error-text">${state.nameError}</p>` : ""}
+          <label class="field-label">TÉLÉPHONE</label>
+          <input id="phone-input" class="text-input" placeholder="77 000 00 00">
+          <button class="submit-btn" style="background:var(--gold)" onclick="confirmNewClient()">Ajouter le client</button>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+function render(){
+  const navbar = document.querySelector(".navbar");
+  const isBoutiquier = state.mode === "boutiquier";
+  const boutiquierReady = isBoutiquier && state.boutiquierAuthStep === "done";
+  navbar.style.display = boutiquierReady ? "flex" : "none";
+
+  const darkStatusbar = (state.mode === null) || (boutiquierReady && state.screen === "dashboard");
+  document.getElementById("statusbar").className = "statusbar" + (darkStatusbar ? " on-dashboard" : "");
+
+  const accountSubScreens = ["account","notifications","export","legal","help"];
+  document.querySelectorAll(".navbtn").forEach(b=>{
+    const s = b.getAttribute("data-screen");
+    const active = boutiquierReady && (
+      s===state.screen ||
+      (s==="clients" && state.screen==="clientDetail") ||
+      (s==="dashboard" && state.screen==="notifFeed") ||
+      (s==="account" && accountSubScreens.includes(state.screen))
+    );
+    b.classList.toggle("active", active);
+  });
+
+  let html = "";
+  if (state.mode === null){
+    html = renderWelcome();
+  } else if (state.mode === "client"){
+    html = renderClientAuth();
+  } else if (isBoutiquier && !boutiquierReady){
+    html = renderBoutiquierAuth();
+  } else if (boutiquierReady){
+    if (state.screen === "dashboard") html = renderDashboard();
+    else if (state.screen === "clients") html = renderClients();
+    else if (state.screen === "clientDetail") html = renderClientDetail();
+    else if (state.screen === "account") html = renderAccount();
+    else if (state.screen === "notifications") html = renderNotifications();
+    else if (state.screen === "export") html = renderExport();
+    else if (state.screen === "legal") html = renderLegal();
+    else if (state.screen === "help") html = renderHelp();
+    else if (state.screen === "notifFeed") html = renderNotifFeed();
+  }
+
+  document.getElementById("screen-content").innerHTML = html;
+
+  let existingOverlay = document.querySelector(".overlay");
+  if (existingOverlay) existingOverlay.remove();
+  if (state.panel){
+    document.querySelector(".screen").insertAdjacentHTML("beforeend", renderPanel());
+  }
+}
+
+function renderInto(id){
+  if (id === "clients-list"){
+    const filtered = clients.filter(c => c.name.toLowerCase().includes(state.search.toLowerCase()))
+      .sort((a,b)=> balanceOf(b) - balanceOf(a));
+    document.getElementById("clients-list").innerHTML = renderClientsListRows(filtered);
+  }
+}
+
+document.querySelectorAll(".navbtn").forEach(b=>{
+  b.addEventListener("click", ()=> goto(b.getAttribute("data-screen")));
+});
+
+render();
+</script>
+</body>
+</html>
